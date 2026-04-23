@@ -1,5 +1,6 @@
 EXEC=schedsim
 SRC=src/schedsim.s
+OBJ=schedsim.o
 TEST_DIR=test-cases
 OUTPUT_DIR=my-outputs
 
@@ -21,9 +22,11 @@ testcases: $(EXEC)
 		./$(EXEC) < $$infile > $(OUTPUT_DIR)/$$outfile; \
 	done
 
-grade: $(EXEC)
+grade: testcases
 	python3 test/grader.py ./$(EXEC) $(TEST_DIR)
 
 clean:
-	rm -f $(EXEC)
+	rm -f $(EXEC) $(OBJ)
 	rm -rf $(OUTPUT_DIR)
+
+	
