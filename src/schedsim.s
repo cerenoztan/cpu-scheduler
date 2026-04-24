@@ -369,7 +369,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
     # each process will use 3 bytes in proc_buf: [id][burst][arrival]
 
     mov     %ecx, %edx # edx = index
-    imul    $3, %edx, %edx # edx = index * 3
+    imul    $4, %edx, %edx # edx = index * 4
 
     lea     proc_buf(%rip), %rdi # load base address of proc_buf
     add     %rdx, %rdi # move pointer to proc_buf[index * 3]
@@ -437,7 +437,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
     # each process uses 3 bytes: [id][burst][arrival]
 
     mov     %ecx, %edx # edx = index
-    imul    $3, %edx, %edx # edx = index * 3
+    imul    $4, %edx, %edx # edx = index * 4
 
     add     $1, %edx # burst position = index * 3 + 1
 
@@ -455,13 +455,23 @@ mov     %rsi, %rbx  # save the starting address of the first token
     jne     .find_second_dash
 
     mov     %ecx, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
     add     $2, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
 
     movb    $0, (%rdi)       # arrival = 0 for SJF
+
+    # priority = 0 for SJF
+    mov     %ecx, %edx
+    imul    $4, %edx, %edx
+    add     $3, %edx
+
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
+    movb    $0, (%rdi)
+
 
     jmp     .skip_current_token
 
@@ -517,22 +527,78 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
 
 .arrival_done:
-    # %eax: parsed number (arrival value)
-    # %ecx: process index
+    # store arrival at proc_buf[index * 4 + 2]
+    mov     %ecx, %edx
+    imul    $4, %edx, %edx
+    add     $2, %edx
 
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
 
-    # STORING ARRIVAL VALUE INTO proc_buf
-    # each process uses 3 bytes: [id][burst][arrival]
+    movb    %al, (%rdi)
 
-    mov     %ecx, %edx # edx = index
-    imul    $3, %edx, %edx # edx = index * 3
+    # DEFAULT PRIORITY = 0
+    mov     %ecx, %edx
+    imul    $4, %edx, %edx
+    add     $3, %edx
 
-    add     $2, %edx # arrival position = index * 3 + 2
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
 
-    lea     proc_buf(%rip), %rdi # get base address of proc_buf
-    add     %rdx, %rdi # rdi = &proc_buf[index * 3 + 2]
+    movb    $0, (%rdi)
 
-    movb    %al, (%rdi) # store arrival (only 1 byte for now)
+    # if algorithm is not PF, skip priority parsing
+    lea     algorithm_code(%rip), %rdi
+    mov     (%rdi), %eax
+    cmp     $4, %eax
+    jne     .skip_current_token
+
+.find_third_dash:
+    movb    (%rsi), %al
+
+    cmpb    $'-', %al
+    je      .third_dash_found
+
+    cmpb    $0, %al
+    je      .skip_current_token
+
+    inc     %rsi
+    jmp     .find_third_dash
+
+.third_dash_found:
+    inc     %rsi
+
+    mov     $0, %eax
+
+.parse_priority:
+    movb    (%rsi), %dl
+
+    cmpb    $'0', %dl
+    jl      .priority_done
+
+    cmpb    $'9', %dl
+    jg      .priority_done
+
+    imul    $10, %eax, %eax
+    sub     $'0', %dl
+    movzbl  %dl, %edx
+    add     %edx, %eax
+
+    inc     %rsi
+    jmp     .parse_priority
+
+.priority_done:
+    # store priority at proc_buf[index * 4 + 3]
+    mov     %ecx, %edx
+    imul    $4, %edx, %edx
+    add     $3, %edx
+
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
+
+    movb    %al, (%rdi)
+
+    jmp     .skip_current_token
 
 ########################################################
 
@@ -613,9 +679,9 @@ mov     %rsi, %rbx  # save the starting address of the first token
     je      .sjf_scan_done
 
 
-    # address of current process = proc_buf + index * 3
+    # address of current process = proc_buf + index * 4
     mov     %r9d, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
@@ -654,7 +720,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
     # address of selected process = proc_buf + best_index * 3
     mov     %r10d, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
@@ -713,7 +779,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
     # address of current process = proc_buf + index * 3
     mov     %r9d, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
@@ -777,7 +843,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
     # address of current process = proc_buf + index * 3
     mov     %r9d, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
@@ -794,7 +860,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 .srtf_run_best:
     # address of selected process = proc_buf + best_index * 3
     mov     %r10d, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
@@ -846,8 +912,122 @@ mov     %rsi, %rbx  # save the starting address of the first token
 #                        PF
 ########################################################
 .pf_start:
-    jmp     .print_output
+    # best_index = -1
+    mov     $-1, %r10d
 
+    # best_priority = 255
+    mov     $255, %r11d
+
+    # index = 0
+    mov     $0, %r9d
+
+.pf_scan_loop:
+    lea     process_count(%rip), %rdi
+    mov     (%rdi), %eax
+    cmp     %eax, %r9d
+    je      .pf_scan_done
+
+    # rdi = &proc_buf[index * 4]
+    mov     %r9d, %edx
+    imul    $4, %edx, %edx
+
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
+
+    # skip if burst/remaining == 0
+    movb    1(%rdi), %al
+    cmpb    $0, %al
+    je      .pf_next_process
+
+    # skip if arrival > current_time
+    movb    2(%rdi), %al
+    movzbl  %al, %ecx
+
+    lea     current_time(%rip), %rsi
+    mov     (%rsi), %edx
+
+    cmp     %ecx, %edx
+    jl      .pf_next_process
+
+    # load priority
+    movb    3(%rdi), %al
+    movzbl  %al, %eax
+
+    # lower priority number wins
+    cmp     %r11d, %eax
+    jge     .pf_next_process
+
+    # update best
+    mov     %eax, %r11d
+    mov     %r9d, %r10d
+
+.pf_next_process:
+    add     $1, %r9d
+    jmp     .pf_scan_loop
+
+.pf_scan_done:
+    # if ready process found, run it
+    cmp     $-1, %r10d
+    jne     .pf_run_best
+
+    # otherwise check if all finished
+    mov     $0, %r9d
+
+.pf_check_remaining_loop:
+    lea     process_count(%rip), %rdi
+    mov     (%rdi), %eax
+    cmp     %eax, %r9d
+    je      .print_output
+
+    mov     %r9d, %edx
+    imul    $4, %edx, %edx
+
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
+
+    movb    1(%rdi), %al
+    cmpb    $0, %al
+    jne     .pf_idle
+
+    add     $1, %r9d
+    jmp     .pf_check_remaining_loop
+
+.pf_run_best:
+    # rdi = &selected process
+    mov     %r10d, %edx
+    imul    $4, %edx, %edx
+
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
+
+    # write process id
+    movb    (%rdi), %al
+    movb    %al, (%r8)
+    inc     %r8
+
+    # burst--
+    movb    1(%rdi), %al
+    sub     $1, %al
+    movb    %al, 1(%rdi)
+
+    # current_time++
+    lea     current_time(%rip), %rsi
+    mov     (%rsi), %ecx
+    add     $1, %ecx
+    mov     %ecx, (%rsi)
+
+    jmp     .pf_start
+
+.pf_idle:
+    movb    $'X', (%r8)
+    inc     %r8
+
+    lea     current_time(%rip), %rsi
+    mov     (%rsi), %ecx
+    add     $1, %ecx
+    mov     %ecx, (%rsi)
+
+    jmp     .pf_start
 
 ########################################################
 #                            FCFS
@@ -874,10 +1054,10 @@ mov     %rsi, %rbx  # save the starting address of the first token
     # CALCULATE ADDRESS OF CURRENT PROCESS 
     # each process uses 3 bytes: [id][burst][arrival]
     mov     %r9d, %edx # edx = index
-    imul    $3, %edx, %edx # edx = index * 3
+    imul    $4, %edx, %edx # edx = index * 4
 
     lea     proc_buf(%rip), %rdi # base address of proc_buf
-    add     %rdx, %rdi # rdi = &proc_buf[index * 3]
+    add     %rdx, %rdi # rdi = &proc_buf[index * 4]
 
 
     # check burst > 0
@@ -917,10 +1097,10 @@ mov     %rsi, %rbx  # save the starting address of the first token
     # CALCULATE ADDRESS OF THIS PROCESS
     # each process uses 3 bytes: [id][burst][arrival]
     mov     %r9d, %edx # edx = index
-    imul    $3, %edx, %edx # edx = index * 3
+    imul    $4, %edx, %edx # edx = index * 4
 
     lea     proc_buf(%rip), %rdi # base address of proc_buf
-    add     %rdx, %rdi # rdi = &proc_buf[index * 3]
+    add     %rdx, %rdi # rdi = &proc_buf[index * 4]
 
 
 .fcfs_run_selected_process:
@@ -971,7 +1151,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
     # CALCULATE ADDRESS OF PROCESS
     mov     %r10d, %edx
-    imul    $3, %edx, %edx
+    imul    $4, %edx, %edx
 
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
@@ -1055,4 +1235,3 @@ mov     %rsi, %rbx  # save the starting address of the first token
     mov     $60, %rax # syscall number 60 = exit
     xor     %rdi, %rdi # xor a register with itself becomes 0
     syscall # exit(0)
-    
