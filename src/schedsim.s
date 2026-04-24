@@ -590,6 +590,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
     # unknown algorithm -> exit
     jmp     .exit
 
+
 ########################################################
 #                        SJF
 ########################################################
@@ -692,27 +693,25 @@ mov     %rsi, %rbx  # save the starting address of the first token
 #                        SRTF
 ########################################################
 .srtf_start:
-
     # best_index = -1
     mov     $-1, %r10d
 
-    # best_remaining = large number
+    # best_remaining = 255
     mov     $255, %r11d
 
-    # index = 0
+    # scan index = 0
     mov     $0, %r9d
 
 
 .srtf_scan_loop:
-
-    # if index == process_count → done scanning
+    # if index == process_count, scanning is finished
     lea     process_count(%rip), %rdi
     mov     (%rdi), %eax
     cmp     %eax, %r9d
     je      .srtf_scan_done
 
 
-    # address = proc_buf + index*3
+    # address of current process = proc_buf + index * 3
     mov     %r9d, %edx
     imul    $3, %edx, %edx
 
@@ -720,55 +719,80 @@ mov     %rsi, %rbx  # save the starting address of the first token
     add     %rdx, %rdi
 
 
-    # load burst
+    # load burst of current process
     movb    1(%rdi), %al
     movzbl  %al, %eax
 
-    # skip if burst == 0
+    # if burst == 0, process is already finished -> skip
     cmp     $0, %eax
-    je      .srtf_next
+    je      .srtf_next_process
 
 
-    # check arrival <= current_time
+    # load arrival of current process
     movb    2(%rdi), %al
-    movzbl  %al, %ecx   # arrival
+    movzbl  %al, %ecx
 
+    # load current_time
     lea     current_time(%rip), %rsi
-    mov     (%rsi), %edx  # current_time
+    mov     (%rsi), %edx
 
+    # if arrival > current_time, process is not ready yet -> skip
     cmp     %ecx, %edx
-    jl      .srtf_next
+    jl      .srtf_next_process
 
 
-    # reload burst (eax was overwritten)
+    # reload burst because %eax was reused above
     movb    1(%rdi), %al
     movzbl  %al, %eax
 
-    # if burst >= best → skip
+    # if current burst >= best_burst, keep old best
+    # this preserves tie-breaking by input order
     cmp     %r11d, %eax
-    jge     .srtf_next
+    jge     .srtf_next_process
 
-
-    # update best
+    # update best choice
     mov     %eax, %r11d
     mov     %r9d, %r10d
 
 
-.srtf_next:
+.srtf_next_process:
     add     $1, %r9d
     jmp     .srtf_scan_loop
 
 
-########################################################
-
 .srtf_scan_done:
-
-    # if no process found → idle
+    # if a ready process was found, run it for 1 cycle
     cmp     $-1, %r10d
-    je      .srtf_idle
+    jne     .srtf_run_best
+
+    # otherwise check whether all processes are finished
+    mov     $0, %r9d
 
 
-    # address = proc_buf + best_index*3
+.srtf_check_remaining_loop:
+    lea     process_count(%rip), %rdi
+    mov     (%rdi), %eax
+    cmp     %eax, %r9d
+    je      .print_output          # all processes finished
+
+    # address of current process = proc_buf + index * 3
+    mov     %r9d, %edx
+    imul    $3, %edx, %edx
+
+    lea     proc_buf(%rip), %rdi
+    add     %rdx, %rdi
+
+    # if any burst > 0, CPU must be idle this cycle
+    movb    1(%rdi), %al
+    cmpb    $0, %al
+    jne     .srtf_idle
+
+    add     $1, %r9d
+    jmp     .srtf_check_remaining_loop
+
+
+.srtf_run_best:
+    # address of selected process = proc_buf + best_index * 3
     mov     %r10d, %edx
     imul    $3, %edx, %edx
 
@@ -776,15 +800,15 @@ mov     %rsi, %rbx  # save the starting address of the first token
     add     %rdx, %rdi
 
 
-    # write process ID
+    # write selected process ID into output buffer
     movb    (%rdi), %al
     movb    %al, (%r8)
     inc     %r8
 
 
-    # decrement burst
+    # decrement remaining burst by 1
     movb    1(%rdi), %al
-    dec     %al
+    sub     $1, %al
     movb    %al, 1(%rdi)
 
 
@@ -797,10 +821,8 @@ mov     %rsi, %rbx  # save the starting address of the first token
     jmp     .srtf_start
 
 
-########################################################
-
 .srtf_idle:
-    # output 'X'
+    # no ready process, but unfinished ones exist -> CPU idle
     movb    $'X', (%r8)
     inc     %r8
 
@@ -890,7 +912,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
 ########################################################
 
-.fcfs_process_found: # we found an aligible process and its index is stored in %r9d
+.fcfs_process_found: # we found an eligible process and its index is stored in %r9d
 
     # CALCULATE ADDRESS OF THIS PROCESS
     # each process uses 3 bytes: [id][burst][arrival]
@@ -901,31 +923,28 @@ mov     %rsi, %rbx  # save the starting address of the first token
     add     %rdx, %rdi # rdi = &proc_buf[index * 3]
 
 
+.fcfs_run_selected_process:
+    # READ CURRENT BURST VALUE
+    movb    1(%rdi), %al # load burst into %al
+
+    cmpb    $0, %al # is burst 0?
+    je      .fcfs_start # if burst is 0, go back and find next process
+
+
     # READ PROCESS ID
-    movb    (%rdi), %al # load process id into %al
+    movb    (%rdi), %dl # load process id into %dl
 
 
     # WRITE PROCESS ID INTO OUTPUT BUFFER
-    movb    %al, (%r8) # write id into output_buf
-    inc     %r8        # move output pointer forward
+    movb    %dl, (%r8) # write id into output_buf
+    inc     %r8 # move output pointer forward
 
-
-
-    # READ CURRENT BURST VALUE
-    # burst is stored at offset +1
-
-    movb    1(%rdi), %al # load burst into %al
-    movzbl  %al, %eax # zero-extend burst into %eax
-
-
-    sub     $1, %eax # burst = burst - 1
-
-
+    # DECREASE BURST BY 1
+    sub     $1, %al # burst = burst - 1
     movb    %al, 1(%rdi) # store updated burst back in proc_buf
 
 
-
-    # INCREASE current_time BY 1
+    # increase current_time by 1
     lea     current_time(%rip), %rsi # load address of current_time
     mov     (%rsi), %ecx # load current_time into %ecx
 
@@ -934,12 +953,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
     mov     %ecx, (%rsi) # store updated current_time back
 
 
-########################################################
-
-    # go back to FCFS scan
-    # next step will search again with updated time and burst values
-    jmp     .fcfs_start
-
+    jmp     .fcfs_run_selected_process # keep running the same process until its burst becomes 0
 
 
 .fcfs_no_process_found: # check whether any process is still unfinished
@@ -955,7 +969,6 @@ mov     %rsi, %rbx  # save the starting address of the first token
     cmp     %eax, %r10d
     je      .all_done # no unfinished process found
 
-
     # CALCULATE ADDRESS OF PROCESS
     mov     %r10d, %edx
     imul    $3, %edx, %edx
@@ -964,12 +977,10 @@ mov     %rsi, %rbx  # save the starting address of the first token
     add     %rdx, %rdi
 
 
-
     # CHECK BURST > 0
     movb    1(%rdi), %al
     cmpb    $0, %al
     jne     .idle_case # found unfinished process
-
 
 
     # otherwise check next process
@@ -1044,3 +1055,4 @@ mov     %rsi, %rbx  # save the starting address of the first token
     mov     $60, %rax # syscall number 60 = exit
     xor     %rdi, %rdi # xor a register with itself becomes 0
     syscall # exit(0)
+    
