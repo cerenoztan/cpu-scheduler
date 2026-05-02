@@ -8,6 +8,9 @@ process_count:  .space 4
 current_time:   .space 4
 algorithm_code: .space 4
 
+rr_quantum:     .space 4
+rr_checked_count: .space 4
+
 # Round Robin helpers (optional)
 rr_queue:       .space 64
 rr_head:        .space 4
@@ -261,7 +264,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
 
 
 .is_rr:
-    # STORE ALGORITHM CODE FOR RR → use 3
+    # STORE ALGORITHM CODE FOR RR -> use 3
 
     mov     $3, %eax
 
@@ -344,9 +347,42 @@ mov     %rsi, %rbx  # save the starting address of the first token
     jg      .continue_process_parsing
 
 
-    # CHANGE HERE LATER WHEN DOING RR PARSING !!!!!!
-    jmp     .done_counting # if we are here current character is between '0' and '9'
+    
+    jmp     .parse_rr_quantum # if we are here current character is between '0' and '9'
     # so this token is a number, not a process descriptor
+
+.parse_rr_quantum:
+    # for RR, this token is the quantum value at the end of input
+    mov     $0, %eax # value = 0
+
+
+.parse_rr_quantum_loop:
+    movb    (%rsi), %dl # load current character into %dl
+
+    cmpb    $'0', %dl # if character < '0', stop parsing quantum
+    jl      .parse_rr_quantum_done
+
+    cmpb    $'9', %dl # if character > '9', stop parsing quantum
+    jg      .parse_rr_quantum_done
+
+    imul    $10, %eax, %eax # value = value * 10
+
+    sub     $'0', %dl # convert char to integer
+    movzbl  %dl, %edx # zero-extend digit into %edx
+    add     %edx, %eax # value = value + digit
+
+    inc     %rsi # move to next character
+    jmp     .parse_rr_quantum_loop
+
+
+.parse_rr_quantum_done:
+    # %eax now contains rr quantum
+    lea     rr_quantum(%rip), %rdi # load address of rr_quantum
+    mov     %eax, (%rdi) # store quantum value
+
+    # after storing quantum, fill arrival values for RR
+    # RR arrivals are calculated -> (index * quantum) 
+    jmp     .fill_rr_arrivals
 
 
 .continue_process_parsing:
@@ -448,24 +484,33 @@ mov     %rsi, %rbx  # save the starting address of the first token
    # CHANGE HERE LATER !!!!
     movb    %al, (%rdi)  # store burst (only 1 byte for now)
 
-    # if algorithm is SJF, store arrival = 0 and skip second-dash parsing
-    lea     algorithm_code(%rip), %rdi
-    mov     (%rdi), %eax
+########################################################
+    # CHECK WHETHER THIS ALGORITHM HAS NO EXPLICIT ARRIVAL IN PROCESS TOKEN
+    # so we store arrival = 0 and skip second-dash parsing
+    lea     algorithm_code(%rip), %rdi # load address of algorithm_code
+    mov     (%rdi), %eax # load algorithm_code into %eax
 
-    cmp     $1, %eax
-    jne     .find_second_dash
+    cmp     $1, %eax # is algorithm SJF?
+    je      .store_zero_arrival
 
-    mov     %ecx, %edx
-    imul    $3, %edx, %edx
-    add     $2, %edx
+    cmp     $3, %eax # is algorithm RR?
+    je      .store_zero_arrival
 
-    lea     proc_buf(%rip), %rdi
-    add     %rdx, %rdi
+    jmp     .find_second_dash # otherwise parse explicit arrival
 
-    movb    $0, (%rdi)       # arrival = 0 for SJF
+
+
+.store_zero_arrival:
+    mov     %ecx, %edx # edx = process index
+    imul    $3, %edx, %edx # edx = index * 3
+    add     $2, %edx # arrival position = index * 3 + 2
+
+    lea     proc_buf(%rip), %rdi # load base address of proc_buf
+    add     %rdx, %rdi # rdi = &proc_buf[index * 3 + 2]
+
+    movb    $0, (%rdi) # arrival = 0 for SJF and RR
 
     jmp     .skip_current_token
-
 
 ########################################################
 
@@ -595,9 +640,55 @@ mov     %rsi, %rbx  # save the starting address of the first token
     inc     %rsi
     jmp     .skip_spaces
 
+
+
+
+########################################################
+
+.fill_rr_arrivals:  # FILL ARRIVAL VALUES FOR RR
+    # arrival = process_index * rr_quantum
+
+    mov     $0, %r10d # r10d = process index
+
+
+.fill_rr_arrivals_loop:
+    lea     process_count(%rip), %rdi # load address of process_count
+    mov     (%rdi), %eax # eax = process_count
+
+    cmp     %eax, %r10d # if index == process_count, all arrivals are filled
+    je      .done_counting 
+
+
+    lea     rr_quantum(%rip), %rdi # load address of rr_quantum
+    mov     (%rdi), %eax # eax = rr_quantum
+
+
+    # arrival = index * quantum
+    mov     %r10d, %edx # edx = index
+    imul    %eax, %edx # edx = index * rr_quantum
+
+
+    # calculate adress of proc_buf[index * 3 + 2]
+    mov     %r10d, %eax # eax = index
+    imul    $3, %eax, %eax # eax = index * 3
+    add     $2, %eax # eax = index * 3 + 2
+
+    lea     proc_buf(%rip), %rdi # base address of proc_buf
+    add     %rax, %rdi # rdi = &proc_buf[index * 3 + 2]
+
+
+    # STORE ARRIVAL VALUE (only low byte is stored for now) !!!!!!!!
+    movb    %dl, (%rdi) # arrival = index * rr_quantum
+
+
+    # GO TO NEXT PROCESS
+    add     $1, %r10d # index++
+    jmp     .fill_rr_arrivals_loop
+
+    
+########################################################
+
 .done_counting:
-
-
     # FCFS simulation starts at time 0 so initialize current_time to 0
     mov     $0, %eax # load value 0 into %eax
 
@@ -815,7 +906,7 @@ mov     %rsi, %rbx  # save the starting address of the first token
     lea     process_count(%rip), %rdi
     mov     (%rdi), %eax
     cmp     %eax, %r9d
-    je      .print_output          # all processes finished
+    je      .print_output   # all processes finished
 
     # address of current process = proc_buf + index * 3
     mov     %r9d, %edx
@@ -877,11 +968,286 @@ mov     %rsi, %rbx  # save the starting address of the first token
     jmp     .srtf_start
 
 
+
+
+
 ########################################################
 #                        RR
 ########################################################
-.rr_start:
-    jmp     .print_output
+.rr_start: # first we initialize the current process index to 0
+    mov     $0, %eax # load value 0 into %eax
+
+    lea     rr_head(%rip), %rdi # load address of rr_head
+    mov     %eax, (%rdi) # rr_head = 0, so RR starts from process index 0
+
+
+    # initialize rr_checked_count to 0 (this will count how many processes are skipped before any process runs)
+    mov     $0, %eax # load value 0 into %eax
+
+    lea     rr_checked_count(%rip), %rdi # load address of rr_checked_count
+    mov     %eax, (%rdi) # rr_checked_count = 0
+
+    jmp     .rr_loop
+
+
+.rr_loop: # CHECK WHETHER ALL PROCESSES ARE FINISHED
+    
+    # we scan all processes to see if any burst > 0 exists
+    mov     $0, %r10d # r10d = scan index
+    jmp     .rr_check_remaining_loop
+
+
+.rr_check_remaining_loop: # check if we reached process_count
+
+    lea     process_count(%rip), %rdi # load address of process_count
+    mov     (%rdi), %eax # load process_count into %eax
+
+    cmp     %eax, %r10d # compare scan index with process_count
+    je      .rr_all_done # if equal, no unfinished process exists
+
+
+    # CALCULATE ADDRESS OF PROCESS
+    # each process uses 3 bytes in proc_buf: [id][burst][arrival]
+    mov     %r10d, %edx # edx = scan index
+    imul    $3, %edx, %edx # edx = index * 3
+
+    lea     proc_buf(%rip), %rdi # load base address of proc_buf
+    add     %rdx, %rdi # rdi = &proc_buf[index * 3]
+
+
+    # CHECK BURST > 0
+    movb    1(%rdi), %al # load burst into %al
+    cmpb    $0, %al # is burst 0?
+    jne     .rr_not_done # if burst > 0, at least one process is unfinished
+
+
+    # OTHERWISE CHECK NEXT PROCESS
+    add     $1, %r10d # scan index++
+    jmp     .rr_check_remaining_loop
+
+
+########################################################
+
+.rr_not_done: # AT LEAST ONE PROCESS STILL HAS BURST > 0
+
+    # now continue normal RR execution by reading rr_head
+    lea     rr_head(%rip), %rdi # load address of rr_head
+    mov     (%rdi), %r9d # load rr_head into %r9d, so %r9d = current process index
+
+
+    # CALCULATE ADDRESS OF CURRENT PROCESS
+    # each process uses 3 bytes in proc_buf: [id][burst][arrival]
+    mov     %r9d, %edx # edx = current process index
+    imul    $3, %edx, %edx # edx = index * 3
+
+    lea     proc_buf(%rip), %rdi # load base address of proc_buf
+    add     %rdx, %rdi # rdi = &proc_buf[index * 3]
+
+
+    # CHECK WHETHER BURST > 0
+    # burst is stored at offset +1
+    movb    1(%rdi), %al # load burst into %al
+    cmpb    $0, %al # is burst 0?
+    je      .rr_skip_process # if burst == 0, this process is already finished, skip this process
+
+
+    # READ ARRIVAL VALUE OF CURRENT PROCESS
+    # arrival is stored at offset +2
+    movb    2(%rdi), %al # load arrival into %al
+    movzbl  %al, %eax # zero-extend arrival into %eax
+
+
+    # READ current_time
+    lea     current_time(%rip), %rsi # load address of current_time
+    mov     (%rsi), %ecx # load current_time into %ecx
+
+
+    # CHECK WHETHER current_time >= arrival
+    cmp     %eax, %ecx # compare current_time with arrival
+    jl      .rr_skip_process # if current_time < arrival, skip this process
+
+
+    # LOAD RR QUANTUM
+    # rr_quantum is stored as an integer
+    lea     rr_quantum(%rip), %rsi # load address of rr_quantum
+    mov     (%rsi), %ecx # ecx = quantum counter
+
+########################################################
+
+.rr_run_process: # CHECK WHETHER QUANTUM EXPIRED
+    cmp     $0, %ecx # is quantum counter 0?
+    je      .rr_advance_head # if counter == 0, move to next process
+
+
+    # CHECK WHETHER BURST IS ZERO
+    movb    1(%rdi), %al # load burst into %al
+    cmpb    $0, %al # is burst 0?
+        je      .rr_fill_remaining_quantum # if burst == 0, fill remaining quantum with X
+
+
+    # READ PROCESS ID
+    movb    (%rdi), %dl # load process id into %dl
+
+
+
+    # WRITE PROCESS ID INTO OUTPUT BUFFER
+    movb    %dl, (%r8) # write process id into output_buf
+    inc     %r8 # move output pointer forward
+
+
+
+    # resetrr_checked_count because a process ran
+    # direct memory write does not destroy %al, so burst value is safe
+    movl    $0, rr_checked_count(%rip) # rr_checked_count = 0
+
+
+    # DECREASE BURST
+    sub     $1, %al # burst = burst - 1
+    movb    %al, 1(%rdi) # store updated burst
+
+
+
+    # increase current_time
+    lea     current_time(%rip), %rsi # load address of current_time
+    mov     (%rsi), %eax # load current_time into %eax
+
+    add     $1, %eax # current_time++
+
+    mov     %eax, (%rsi) # store updated current_time
+
+
+
+    # decrease quantum counter
+    sub     $1, %ecx # quantum counter--
+
+
+    # CONTINUE RUNNING SAME PROCESS
+    jmp     .rr_run_process
+
+
+
+########################################################
+
+.rr_fill_remaining_quantum: # PROCESS FINISHED BEFORE USING FULL QUANTUM
+    # fill remaining quantum time with X
+
+    cmp     $0, %ecx # is quantum counter already 0?
+    je      .rr_advance_head # if no quantum remains move to next process
+
+
+    # WRITE X INTO OUTPUT BUFFER
+    movb    $'X', (%r8) # write idle marker X
+    inc     %r8 # move output pointer forward
+
+
+    # increase current_time by 1
+    lea     current_time(%rip), %rsi # load address of current_time
+    mov     (%rsi), %eax # load current_time into %eax
+
+    add     $1, %eax # current_time++
+
+    mov     %eax, (%rsi) # store updated current_time
+
+
+    # decrease remaining quantum counter
+    sub     $1, %ecx # quantum counter--
+
+
+    # continue filling until quantum is over
+    jmp     .rr_fill_remaining_quantum
+
+
+    
+########################################################
+
+.rr_all_done:# ALL PROCESSES ARE FINISHED
+    jmp     .print_output # print output buffer
+
+
+
+.rr_advance_head:
+
+    # MOVE rr_head TO THE NEXT PROCESS
+    # rr_head = rr_head + 1
+    lea     rr_head(%rip), %rdi # load address of rr_head
+    mov     (%rdi), %eax # load current rr_head into %eax
+
+    add     $1, %eax # rr_head++
+
+
+    # CHECK WHETHER rr_head REACHED process_count
+    lea     process_count(%rip), %rsi # load address of process_count
+    mov     (%rsi), %ecx # load process_count into %ecx
+
+    cmp     %ecx, %eax # compare rr_head with process_count
+    jl      .rr_store_head # if rr_head < process_count, no wrap needed
+
+    mov     $0, %eax # otherwise wrap to 0
+
+
+.rr_store_head: # store updated rr_head
+    
+    lea     rr_head(%rip), %rdi # load address of rr_head again
+    mov     %eax, (%rdi) # store new rr_head
+
+
+    jmp     .rr_loop # go back to RR loop
+
+
+########################################################
+
+.rr_skip_process:
+    # CURRENT PROCESS CANNOT RUN
+    # we count how many processes we skipped in this RR cycle
+
+    lea     rr_checked_count(%rip), %rdi # load address of rr_checked_count
+    mov     (%rdi), %eax # load current checked count
+
+    add     $1, %eax # rr_checked_count++
+    mov     %eax, (%rdi) # store updated checked count
+
+
+    # IF checked_count == process_count, NO PROCESS IS READY
+    # so CPU must be idle for 1 tick
+
+    lea     process_count(%rip), %rsi # load address of process_count
+    mov     (%rsi), %ecx # load process_count
+
+    cmp     %ecx, %eax # compare checked_count with process_count
+    je      .rr_idle_case # if all processes were checked and none ran, idle
+
+
+    # otherwise move to next process
+
+    jmp     .rr_advance_head
+
+
+########################################################
+
+.rr_idle_case: # NO READY PROCESS EXISTS AT CURRENT TIME
+    # CPU is idle for one tick
+    movb    $'X', (%r8) # write X to output
+    inc     %r8 # move output pointer forward
+
+
+    # INCREASE current_time BY 1
+    lea     current_time(%rip), %rsi # load address of current_time
+    mov     (%rsi), %ecx # load current_time
+
+    add     $1, %ecx # current_time++
+
+    mov     %ecx, (%rsi) # store updated current_time
+
+
+    # reset rr_checked_count after idle otherwise next idle cycle starts with an old count
+    movl    $0, rr_checked_count(%rip) # rr_checked_count = 0
+
+
+   
+    jmp     .rr_loop  # after idle, start RR loop again from current rr_head
+
+
+
 
 
 ########################################################
