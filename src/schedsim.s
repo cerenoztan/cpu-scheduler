@@ -11,7 +11,7 @@ algorithm_code: .space 4
 rr_quantum:     .space 4
 rr_checked_count: .space 4
 
-# Round Robin helpers (optional)
+# Round Robin helpers 
 rr_queue:       .space 64
 rr_head:        .space 4
 rr_tail:        .space 4
@@ -180,55 +180,55 @@ mov     %rsi, %rbx  # save the starting address of the first token
 .check_sjf:
     # CHECK EXACT MATCH FOR "SJF"
 
-    cmpb    $'S', 0(%rbx)
+    cmpb    $'S', 0(%rbx) # first character must be S
     jne     .exit
 
-    cmpb    $'J', 1(%rbx)
+    cmpb    $'J', 1(%rbx)  # second character must be J
     jne     .exit
 
-    cmpb    $'F', 2(%rbx)
+    cmpb    $'F', 2(%rbx)  # third character must be F
     jne     .exit
 
     # next character must be space or '\0'
-    cmpb    $' ', 3(%rbx)
+    cmpb    $' ', 3(%rbx) # space -> valid token boundary
     je      .is_sjf
 
-    cmpb    $0, 3(%rbx)
+    cmpb    $0, 3(%rbx)  # null terminator -> valid token boundary
     je      .is_sjf
 
-    jmp     .after_algorithm
+    jmp     .after_algorithm  # if neither space nor '\0', invalid token
 
 .check_srtf:
     # CHECK EXACT MATCH FOR "SRTF"
 
-    cmpb    $'S', 0(%rbx)
+    cmpb    $'S', 0(%rbx)   # first character must be S
     jne     .exit
 
-    cmpb    $'R', 1(%rbx)
+    cmpb    $'R', 1(%rbx)   # second character must be R
     jne     .exit
 
-    cmpb    $'T', 2(%rbx)
+    cmpb    $'T', 2(%rbx)   # third character must be T
     jne     .exit
 
-    cmpb    $'F', 3(%rbx)
+    cmpb    $'F', 3(%rbx)   # fourth character must be F
     jne     .exit
 
     # next character must be space or '\0'
-    cmpb    $' ', 4(%rbx)
+    cmpb    $' ', 4(%rbx) # space -> valid token boundary
     je      .is_srtf
 
-    cmpb    $0, 4(%rbx)
+    cmpb    $0, 4(%rbx)  # null terminator -> valid token boundary
     je      .is_srtf
 
-    jmp     .after_algorithm
+    jmp     .after_algorithm # if neither space nor '\0', invalid token
 
 .is_sjf:
     # STORE ALGORITHM CODE FOR SJF -> 1
 
-    mov     $1, %eax
+    mov     $1, %eax  # load SJF code  into eax
 
-    lea     algorithm_code(%rip), %rdi
-    mov     %eax, (%rdi)
+    lea     algorithm_code(%rip), %rdi # load address of algorithm_code into rdi
+    mov     %eax, (%rdi)  # store code into algorithm_code
 
     jmp     .after_algorithm
 
@@ -236,10 +236,10 @@ mov     %rsi, %rbx  # save the starting address of the first token
 .is_srtf:
     # STORE ALGORITHM CODE FOR SRTF -> 2
 
-    mov     $2, %eax
+    mov     $2, %eax  # load SRTF code  into eax
 
-    lea     algorithm_code(%rip), %rdi
-    mov     %eax, (%rdi)
+    lea     algorithm_code(%rip), %rdi # load address of algorithm_code into rdi
+    mov     %eax, (%rdi)   # store code into algorithm_code
 
     jmp     .after_algorithm
 
@@ -247,29 +247,29 @@ mov     %rsi, %rbx  # save the starting address of the first token
 .starts_with_r:
     # CHECK EXACT MATCH FOR "RR"
 
-    cmpb    $'R', 0(%rbx)
+    cmpb    $'R', 0(%rbx)   # first character must be R
     jne     .exit
 
-    cmpb    $'R', 1(%rbx)
+    cmpb    $'R', 1(%rbx)   # second character must be R
     jne     .exit
 
     # next character must be space or '\0'
-    cmpb    $' ', 2(%rbx)
+    cmpb    $' ', 2(%rbx)   # space -> valid token boundary
     je      .is_rr
 
-    cmpb    $0, 2(%rbx)
+    cmpb    $0, 2(%rbx)  # null terminator -> valid token boundary
     je      .is_rr
 
-    jmp     .after_algorithm
+    jmp     .after_algorithm    # if neither space nor '\0', invalid token
 
 
 .is_rr:
     # STORE ALGORITHM CODE FOR RR -> use 3
 
-    mov     $3, %eax
+    mov     $3, %eax # load RR code  into eax
 
-    lea     algorithm_code(%rip), %rdi
-    mov     %eax, (%rdi)
+    lea     algorithm_code(%rip), %rdi  # load address of algorithm_code into rdi
+    mov     %eax, (%rdi)  # store code into algorithm_code
 
     jmp     .after_algorithm
 
@@ -278,29 +278,29 @@ mov     %rsi, %rbx  # save the starting address of the first token
 .starts_with_p:
     # CHECK EXACT MATCH FOR "PF"
 
-    cmpb    $'P', 0(%rbx)
+    cmpb    $'P', 0(%rbx) # first character must be P
     jne     .exit
 
-    cmpb    $'F', 1(%rbx)
+    cmpb    $'F', 1(%rbx)  # second character must be F
     jne     .exit
 
     # next character must be space or '\0'
-    cmpb    $' ', 2(%rbx)
+    cmpb    $' ', 2(%rbx)  # space -> valid token boundary
     je      .is_pf
 
-    cmpb    $0, 2(%rbx)
+    cmpb    $0, 2(%rbx) # null terminator -> valid token boundary
     je      .is_pf
 
-    jmp     .after_algorithm
+    jmp     .after_algorithm  # if neither space nor '\0', invalid token
 
 
 .is_pf:
     # STORE ALGORITHM CODE FOR PF → use 4
 
-    mov     $4, %eax
+    mov     $4, %eax  # load PF code into eax
 
-    lea     algorithm_code(%rip), %rdi
-    mov     %eax, (%rdi)
+    lea     algorithm_code(%rip), %rdi # load address of algorithm_code into rdi
+    mov     %eax, (%rdi) # store code into algorithm_code
 
     jmp     .after_algorithm
 
@@ -586,39 +586,40 @@ mov     %rsi, %rbx  # save the starting address of the first token
     cmp     $4, %eax
     jne     .skip_current_token     #if not skip 
 
-    # find third dash
+    
 .find_third_dash:
-    movb    (%rsi), %al
-    cmpb    $0, %al
+    # MOVE FORWARD UNTIL WE FIND THE THIRD '-'
+    movb    (%rsi), %al  # load current character
+    cmpb    $0, %al  # if end of string, stop
     je      .skip_current_token
-    cmpb    $'-', %al
+    cmpb    $'-', %al # is this the third '-'?
     je      .third_dash_found
-    inc     %rsi
+    inc     %rsi # move to next character
     jmp     .find_third_dash
 
 .third_dash_found:
-    inc     %rsi            
+    inc     %rsi     # move one step forward to reach first digit of priority    
 
-    mov     $0, %eax  
+    mov     $0, %eax    # value = 0
 
 .parse_priority:
-    movb    (%rsi), %dl
-    cmpb    $'0', %dl
+    movb    (%rsi), %dl  # load current character into %dl
+    cmpb    $'0', %dl  # if character < '0', stop
     jl      .priority_done
-    cmpb    $'9', %dl
+    cmpb    $'9', %dl  # if character > '9', stop
     jg      .priority_done
-    imul    $10, %eax, %eax
-    sub     $'0', %dl
-    movzbl  %dl, %edx
-    add     %edx, %eax
-    inc     %rsi
+    imul    $10, %eax, %eax  # value = value * 10
+    sub     $'0', %dl    # convert char to integer
+    movzbl  %dl, %edx # zero-extend digit into %edx
+    add     %edx, %eax  # value = value + digit
+    inc     %rsi    # move to next character
     jmp     .parse_priority
 
 .priority_done:
-    # %eax = priority değeri
-    # %ecx = process index (arrival_done'dan beri korunuyor)
-    lea     pf_priority_buf(%rip), %rdi
-    add     %rcx, %rdi
+    # %eax = parsed priority value
+    # %ecx = process index (preserved from arrival_done)
+    lea     pf_priority_buf(%rip), %rdi # load base address of pf_priority_buf
+    add     %rcx, %rdi       # rdi = &pf_priority_buf[index]
     movb    %al, (%rdi)     # pf_priority_buf[index] = priority
 
 ########################################################
@@ -1254,123 +1255,140 @@ mov     %rsi, %rbx  # save the starting address of the first token
 #                        PF
 ########################################################
 .pf_start:
-    mov     $-1, %r10d      # best_index = -1
-    mov     $255, %r11d     # best_priority = 255
-    mov     $255, %r14d     # best_burst = 255 (tie-break için)
-    mov     $0, %r9d        # scan index = 0
+    # best_index = -1
+    mov     $-1, %r10d     
+    # best_priority = 255 
+    mov     $255, %r11d     
+     # best_burst = 255
+    mov     $255, %r14d     
+    # scan index = 0
+    mov     $0, %r9d        
 
 .pf_scan_loop:
+     # if index == process_count, scanning is finished
     lea     process_count(%rip), %rdi
     mov     (%rdi), %eax
     cmp     %eax, %r9d
     je      .pf_scan_done
 
-    # proc_buf[index * 3] adresini hesapla
+    # address of current process = proc_buf + index * 3
     mov     %r9d, %edx
     imul    $3, %edx, %edx
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
 
-    # burst == 0 ise bitmiş, atla
+     # load burst of current process
     movb    1(%rdi), %al
     movzbl  %al, %eax
+    # if burst == 0, process is already finished , skip
     cmp     $0, %eax
     je      .pf_next
 
-    # arrival > current_time ise henüz gelmedi, atla
+    # load arrival of current process
     movb    2(%rdi), %al
     movzbl  %al, %ecx
+    # load current_time
     lea     current_time(%rip), %rsi
     mov     (%rsi), %edx
+    # if arrival > current_time, process is not ready yet , skip
     cmp     %ecx, %edx
     jl      .pf_next
 
-    # bu process'in priority'sini yükle
+    # load priority of current process
     lea     pf_priority_buf(%rip), %rsi
     movzbl  (%rsi, %r9, 1), %eax    # eax = priority[index]
 
-    # best_priority ile karşılaştır
+    # compare with best_priority
     cmp     %r11d, %eax
-    jg      .pf_next        # priority daha kötü -> atla
-    jl      .pf_update      # priority daha iyi -> güncelle
+    jg      .pf_next        # priority is worse , skip
+    jl      .pf_update      # priority is better , update best
 
-    # priority eşit -> burst'e bak (tie-break 1)
+    # priority is equal , tie-break by burst
     mov     %r9d, %edx
     imul    $3, %edx, %edx
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
     movb    1(%rdi), %al
     movzbl  %al, %eax
+    # if burst >= best_burst, keep old best 
     cmp     %r14d, %eax
-    jge     .pf_next        # burst >= best_burst -> atla (tie-break 2 de burada hallediliyor)
+    jge     .pf_next      
 
 .pf_update:
-    # en iyi priority'yi güncelle
+    # update best_priority
     lea     pf_priority_buf(%rip), %rsi
     movzbl  (%rsi, %r9, 1), %eax
-    mov     %eax, %r11d     # best_priority güncelle
+    mov     %eax, %r11d    
 
-    # en iyi burst'ü güncelle
+    # update best_burst
     mov     %r9d, %edx
     imul    $3, %edx, %edx
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
     movb    1(%rdi), %al
     movzbl  %al, %eax
-    mov     %eax, %r14d     # best_burst güncelle
-
-    mov     %r9d, %r10d     # best_index güncelle
+    mov     %eax, %r14d     
+    # update best_index
+    mov     %r9d, %r10d     
 
 .pf_next:
+    # move to next process
     add     $1, %r9d
     jmp     .pf_scan_loop
 
 .pf_scan_done:
+    # if a ready process was found, run it for 1 cycle
     cmp     $-1, %r10d
     jne     .pf_run
 
-    # hazır process yok -> bitmemiş var mı kontrol et
+    # otherwise check whether all processes are finished
     mov     $0, %r9d
 
 .pf_check_remaining:
+    # if index == process_count, all processes finished
     lea     process_count(%rip), %rdi
     mov     (%rdi), %eax
     cmp     %eax, %r9d
-    je      .print_output           # hepsi bitti
+    je      .print_output   # all processes finished , done    
 
+    # address of current process = proc_buf + index * 3
     mov     %r9d, %edx
     imul    $3, %edx, %edx
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
-
+    # if any burst > 0, unfinished processes remain , go idle
     movb    1(%rdi), %al
     cmpb    $0, %al
-    jne     .pf_idle                # bitmemiş var, idle
-
+    jne     .pf_idle                
+    # move to next process
     add     $1, %r9d
     jmp     .pf_check_remaining
 
 .pf_idle:
+    # no ready process, but unfinished ones exist 
     movb    $'X', (%r8)
     inc     %r8
+    # current_time++
     lea     current_time(%rip), %rsi
     mov     (%rsi), %ecx
     add     $1, %ecx
     mov     %ecx, (%rsi)
+    # retry scheduling after advancing time
     jmp     .pf_start
 
 .pf_run:
+    # address of selected process = proc_buf + best_index * 3
     mov     %r10d, %edx
     imul    $3, %edx, %edx
     lea     proc_buf(%rip), %rdi
     add     %rdx, %rdi
 
-    # process ID'yi output'a yaz
+    # write selected process ID into output buffer
     movb    (%rdi), %al
     movb    %al, (%r8)
     inc     %r8
 
-    # burst'ü 1 azalt
+    # decrement remaining burst by 1
     movb    1(%rdi), %al
     sub     $1, %al
     movb    %al, 1(%rdi)
@@ -1381,66 +1399,82 @@ mov     %rsi, %rbx  # save the starting address of the first token
     add     $1, %ecx
     mov     %ecx, (%rsi)
 
+    # go choose the next highest priority job
     jmp     .pf_start
 ########################################################
 #                            FCFS
 ########################################################
 
 .fcfs_start:
-    # scan proc_buf from the beginning
-    # %r9d -> process index
-    mov     $0, %r9d # index = 0
+    #  scan all processes and pick the process with the smallest arrival time
+    mov     $-1, %r10d      # best_index = -1 (no process selected yet)
+    mov     $255, %r11d     # best_arrival = initially very large
+    mov     $0, %r9d        # r9d -> scan index starts from 0
 
 
-
-.fcfs_scan_loop: # check whether we reached process_count and if index == process_count, stop scanning
-
+.fcfs_scan_loop:
+    # check whether we reached process_count
     lea     process_count(%rip), %rdi # load address of process_count
-    mov     (%rdi), %eax # load process_count into %eax
+    mov     (%rdi), %eax  # load process_count into %eax
 
-    cmp     %eax, %r9d # compare index with process_count
-    je      .fcfs_no_process_found # if equal, we scanned all processes
-
-
+    cmp     %eax, %r9d  # compare index with process_count
+    je      .fcfs_scan_done  # if equal, scanning finished
 
 
-    # CALCULATE ADDRESS OF CURRENT PROCESS 
-    # each process uses 3 bytes: [id][burst][arrival]
+    # CALCULATE ADDRESS OF CURRENT PROCESS
+    # each process 3 bytes: [id][burst][arrival]
     mov     %r9d, %edx # edx = index
     imul    $3, %edx, %edx # edx = index * 3
 
-    lea     proc_buf(%rip), %rdi # base address of proc_buf
+    lea     proc_buf(%rip), %rdi  # base address of proc_buf
     add     %rdx, %rdi # rdi = &proc_buf[index * 3]
 
 
-    # check burst > 0
-    # burst is stored at offset +1
-    movb    1(%rdi), %al # load burst into %al
-    cmpb    $0, %al # is burst 0?
-    je      .skip_this_process # if burst == 0, skip this process
+    # check whether burst > 0
+    movb    1(%rdi), %al
+    cmpb    $0, %al # if burst is 0 process finished -> skip
+    je      .fcfs_next_process
 
 
-
-    # read arrival value of current process
-    # arrival is stored at offset +2
+    # read arrival value
     movb    2(%rdi), %al # load arrival into %al
-    movzbl  %al, %eax # zero-extend arrival into %eax
+    movzbl  %al, %eax  # zero-extend arrival into %eax
 
 
     # read current_time
-    lea     current_time(%rip), %rsi # load address of current_time
-    mov     (%rsi), %ecx # load current_time into %ecx
+    lea     current_time(%rip), %rsi
+    mov     (%rsi), %ecx
 
 
+    # CHECK WHETHER PROCESS IS READY
+    cmp     %eax, %ecx # if arrival > current_time, not ready yet -> skip
+    jl      .fcfs_next_process
 
-    # check current_time >= arrival
-    cmp     %eax, %ecx # compare current_time with arrival
-    jge     .fcfs_process_found 
 
-    
-.skip_this_process: # otherwise go to the next process
-    add     $1, %r9d # index++
+    # CHECK IF THIS PROCESS IS BETTER THAN CURRENT BEST
+    cmp     %r11d, %eax # if arrival >= best_arrival, keep old best
+    jge     .fcfs_next_process
+
+
+    # UPDATE BEST PROCESS
+    mov     %eax, %r11d # best_arrival = arrival
+    mov     %r9d, %r10d  # best_index = current index
+
+
+.fcfs_next_process: # move to next process
+    add     $1, %r9d
     jmp     .fcfs_scan_loop
+
+
+.fcfs_scan_done:
+    # ater scanning all processes
+    cmp     $-1, %r10d # if no ready process found, go to idle logic
+    je      .fcfs_no_process_found
+
+
+    # otherwise, selected process index = best_index
+    mov     %r10d, %r9d
+    jmp     .fcfs_process_found
 
 
 ########################################################
