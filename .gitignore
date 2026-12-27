@@ -4,3 +4,5 @@ my-outputs
 *.DS_Store
 .idea*
 .vscode*
+schedsim
+*.o

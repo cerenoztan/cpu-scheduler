@@ -481,7 +481,6 @@ mov     %rsi, %rbx  # save the starting address of the first token
     lea     proc_buf(%rip), %rdi # get base address of proc_buf
     add     %rdx, %rdi # rdi = &proc_buf[index * 3 + 1]
  
-   # CHANGE HERE LATER !!!!
     movb    %al, (%rdi)  # store burst (only 1 byte for now)
 
 ########################################################
